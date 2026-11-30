@@ -20,8 +20,8 @@ func IsHomebrewInstall() bool {
 	if err != nil {
 		return false
 	}
-	// Homebrew installs to /opt/homebrew/Cellar or /usr/local/Cellar
-	return strings.Contains(exe, "homebrew") || strings.Contains(exe, "Cellar")
+	// Homebrew installs casks under <prefix>/Caskroom and formulae under <prefix>/Cellar
+	return strings.Contains(exe, "homebrew") || strings.Contains(exe, "Caskroom") || strings.Contains(exe, "Cellar")
 }
 
 // UpdateInfo contains information about an available update.
