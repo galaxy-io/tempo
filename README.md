@@ -61,10 +61,10 @@ go install github.com/galaxy-io/tempo/cmd/tempo@latest
 
 ### Brew
 
-Brew installed versions will not recieve auto-updates you must update with `brew update`
+Brew installed versions will not receive auto-updates; update with `brew upgrade galaxy-io/tap/tempo`
 
 ```bash
-brew install galaxy-io/tap/tempo
+brew install --cask galaxy-io/tap/tempo
 ```
 
 ### Build Locally
