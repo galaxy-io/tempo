@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/atterpac/jig/components"
@@ -27,8 +28,24 @@ func (wl *WorkflowList) toggleSelectionMode() {
 	wl.app.JigApp().Menu().SetHints(wl.Hints())
 }
 
+// selectedWorkflows returns a copy of the multi-selected workflows in list order.
+// GetSelectedRows returns raw table rows, where row 0 is the header.
+func (wl *WorkflowList) selectedWorkflows() []temporal.Workflow {
+	rows := wl.table.GetSelectedRows()
+	sort.Ints(rows)
+
+	selected := make([]temporal.Workflow, 0, len(rows))
+	for _, row := range rows {
+		if idx := row - 1; idx >= 0 && idx < len(wl.workflows) {
+			selected = append(selected, wl.workflows[idx])
+		}
+	}
+	return selected
+}
+
 func (wl *WorkflowList) updateSelectionPreview() {
-	count := len(wl.table.GetSelectedRows())
+	selected := wl.selectedWorkflows()
+	count := len(selected)
 	if count == 0 {
 		row := wl.table.SelectedRow()
 		if row >= 0 && row < len(wl.workflows) {
@@ -36,17 +53,14 @@ func (wl *WorkflowList) updateSelectionPreview() {
 		}
 	} else {
 		var running, completed, failed int
-		selected := wl.table.GetSelectedRows()
-		for _, idx := range selected {
-			if idx < len(wl.workflows) {
-				switch wl.workflows[idx].Status {
-				case "Running":
-					running++
-				case "Completed":
-					completed++
-				case "Failed":
-					failed++
-				}
+		for _, wf := range selected {
+			switch wf.Status {
+			case "Running":
+				running++
+			case "Completed":
+				completed++
+			case "Failed":
+				failed++
 			}
 		}
 
@@ -74,15 +88,15 @@ func (wl *WorkflowList) updateSelectionPreview() {
 // Batch operation methods
 
 func (wl *WorkflowList) showBatchCancelConfirm() {
-	selected := wl.table.GetSelectedRows()
+	selected := wl.selectedWorkflows()
 	if len(selected) == 0 {
 		return
 	}
 
 	// Count running workflows
 	var runningCount int
-	for _, idx := range selected {
-		if idx < len(wl.workflows) && wl.workflows[idx].Status == "Running" {
+	for _, wf := range selected {
+		if wf.Status == "Running" {
 			runningCount++
 		}
 	}
@@ -131,7 +145,7 @@ func (wl *WorkflowList) showBatchCancelConfirm() {
 	wl.app.JigApp().SetFocus(form)
 }
 
-func (wl *WorkflowList) executeBatchCancel(indices []int, reason string) {
+func (wl *WorkflowList) executeBatchCancel(workflows []temporal.Workflow, reason string) {
 	provider := wl.app.Provider()
 	if provider == nil {
 		return
@@ -142,11 +156,7 @@ func (wl *WorkflowList) executeBatchCancel(indices []int, reason string) {
 		defer cancel()
 
 		var succeeded, failed int
-		for _, idx := range indices {
-			if idx >= len(wl.workflows) {
-				continue
-			}
-			wf := wl.workflows[idx]
+		for _, wf := range workflows {
 			if wf.Status != "Running" {
 				continue
 			}
@@ -174,15 +184,15 @@ func (wl *WorkflowList) executeBatchCancel(indices []int, reason string) {
 }
 
 func (wl *WorkflowList) showBatchTerminateConfirm() {
-	selected := wl.table.GetSelectedRows()
+	selected := wl.selectedWorkflows()
 	if len(selected) == 0 {
 		return
 	}
 
 	// Count running workflows
 	var runningCount int
-	for _, idx := range selected {
-		if idx < len(wl.workflows) && wl.workflows[idx].Status == "Running" {
+	for _, wf := range selected {
+		if wf.Status == "Running" {
 			runningCount++
 		}
 	}
@@ -235,7 +245,7 @@ func (wl *WorkflowList) showBatchTerminateConfirm() {
 	wl.app.JigApp().SetFocus(form)
 }
 
-func (wl *WorkflowList) executeBatchTerminate(indices []int, reason string) {
+func (wl *WorkflowList) executeBatchTerminate(workflows []temporal.Workflow, reason string) {
 	provider := wl.app.Provider()
 	if provider == nil {
 		return
@@ -246,11 +256,7 @@ func (wl *WorkflowList) executeBatchTerminate(indices []int, reason string) {
 		defer cancel()
 
 		var succeeded, failed int
-		for _, idx := range indices {
-			if idx >= len(wl.workflows) {
-				continue
-			}
-			wf := wl.workflows[idx]
+		for _, wf := range workflows {
 			if wf.Status != "Running" {
 				continue
 			}
