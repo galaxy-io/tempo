@@ -112,14 +112,10 @@ func (wl *WorkflowList) executeSignalWithStart(workflowID, workflowType, taskQue
 // startDiff initiates workflow diff view.
 func (wl *WorkflowList) startDiff() {
 	// Check if we have 2 selected workflows in selection mode
-	selected := wl.table.GetSelectedRows()
+	selected := wl.selectedWorkflows()
 	if len(selected) == 2 {
-		if selected[0] < len(wl.workflows) && selected[1] < len(wl.workflows) {
-			wfA := wl.workflows[selected[0]]
-			wfB := wl.workflows[selected[1]]
-			wl.app.NavigateToWorkflowDiff(&wfA, &wfB)
-			return
-		}
+		wl.app.NavigateToWorkflowDiff(&selected[0], &selected[1])
+		return
 	}
 
 	// Fall back to single workflow (left side only)

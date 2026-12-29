@@ -6,60 +6,6 @@ import (
 	"github.com/galaxy-io/tempo/internal/temporal"
 )
 
-type mockTable struct {
-	selectedRows []int
-	selectedRow  int
-}
-
-func (m *mockTable) GetSelectedRows() []int { return m.selectedRows }
-func (m *mockTable) SelectedRow() int       { return m.selectedRow }
-
-type mockDiffApp struct {
-	calledEmpty bool
-	calledWithA *temporal.Workflow
-	calledWithB *temporal.Workflow
-}
-
-func (m *mockDiffApp) NavigateToWorkflowDiff(a, b *temporal.Workflow) {
-	m.calledWithA = a
-	m.calledWithB = b
-}
-
-func (m *mockDiffApp) NavigateToWorkflowDiffEmpty() {
-	m.calledEmpty = true
-}
-
-type tableForDiff interface {
-	GetSelectedRows() []int
-	SelectedRow() int
-}
-
-type appForDiff interface {
-	NavigateToWorkflowDiff(a, b *temporal.Workflow)
-	NavigateToWorkflowDiffEmpty()
-}
-
-func testableStartDiff(table tableForDiff, app appForDiff, workflows []temporal.Workflow) {
-	selected := table.GetSelectedRows()
-	if len(selected) == 2 {
-		if selected[0] < len(workflows) && selected[1] < len(workflows) {
-			wfA := workflows[selected[0]]
-			wfB := workflows[selected[1]]
-			app.NavigateToWorkflowDiff(&wfA, &wfB)
-			return
-		}
-	}
-
-	row := table.SelectedRow()
-	if row < 0 || row >= len(workflows) {
-		app.NavigateToWorkflowDiffEmpty()
-		return
-	}
-
-	wf := workflows[row]
-	app.NavigateToWorkflowDiff(&wf, nil)
-}
-
 func TestStartDiff(t *testing.T) {
 	workflows := []temporal.Workflow{
 		{ID: "wf-0"},
@@ -71,7 +17,6 @@ func TestStartDiff(t *testing.T) {
 		name         string
 		selectedRows []int
 		selectedRow  int
-		wantEmpty    bool
 		wantA        string
 		wantB        string
 	}{
@@ -107,42 +52,34 @@ func TestStartDiff(t *testing.T) {
 			name:         "no selection and invalid row - empty diff",
 			selectedRows: []int{},
 			selectedRow:  -1,
-			wantEmpty:    true,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			table := &mockTable{
-				selectedRows: tt.selectedRows,
-				selectedRow:  tt.selectedRow,
-			}
-			app := &mockDiffApp{}
+			app := NewApp()
+			wl := newTestWorkflowList(app, workflows)
+			markWorkflows(wl, tt.selectedRows...)
+			wl.table.SelectRow(tt.selectedRow)
 
-			testableStartDiff(table, app, workflows)
+			wl.startDiff()
 
-			if tt.wantEmpty {
-				if !app.calledEmpty {
-					t.Error("expected NavigateToWorkflowDiffEmpty to be called")
-				}
-				return
-			}
-
-			if app.calledEmpty {
-				t.Error("did not expect NavigateToWorkflowDiffEmpty to be called")
+			diff, ok := app.JigApp().Pages().Current().(*WorkflowDiff)
+			if !ok {
+				t.Fatalf("current page = %T, want *WorkflowDiff", app.JigApp().Pages().Current())
 			}
 
 			gotA := ""
-			if app.calledWithA != nil {
-				gotA = app.calledWithA.ID
+			if diff.workflowA != nil {
+				gotA = diff.workflowA.ID
 			}
 			if gotA != tt.wantA {
 				t.Errorf("workflowA.ID = %q, want %q", gotA, tt.wantA)
 			}
 
 			gotB := ""
-			if app.calledWithB != nil {
-				gotB = app.calledWithB.ID
+			if diff.workflowB != nil {
+				gotB = diff.workflowB.ID
 			}
 			if gotB != tt.wantB {
 				t.Errorf("workflowB.ID = %q, want %q", gotB, tt.wantB)
